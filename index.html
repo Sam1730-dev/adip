@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADIP - Portail Interactif des Statuts</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chosen Palette: Warm Neutrals & Deep Blue -->
+    <!-- 
+        Background: #F9FAFB (Gray-50) / #F3F4F6 (Gray-100)
+        Primary Text: #1F2937 (Gray-800)
+        Accent Blue: #1E40AF (Blue-800) - Represents Trust/Professionalism
+        Accent Gold: #D97706 (Amber-600) - Represents Innovation/Progress
+        Cards: #FFFFFF (White)
+    -->
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F9FAFB; color: #1F2937; }
+        .nav-item.active { background-color: #EFF6FF; color: #1E40AF; border-left: 4px solid #1E40AF; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .transition-all { transition-property: all; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 300ms; }
+        
+        /* Chart Container Styling per Requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* max-w-2xl equivalent logic */
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+    </style>
+
+    <!-- Application Structure Plan: 
+         Structure: Dashboard Layout with Sidebar Navigation.
+         Rationale: Legal documents are dense. A dashboard allows users to "jump" to specific topics (Membership, Governance, Rules) without linear reading.
+         Sections:
+         1. Accueil (Dashboard): High-level mission, key stats, quick identity card.
+         2. Membres & Adhésion: Interactive cards defining member types and a checklist for eligibility.
+         3. Gouvernance (Org Chart): Visual hierarchy of AG vs Executive Committee with interactive role details.
+         4. Règles & Procédures: Visualizing abstract concepts like "Quorum" via charts and "Conflict Resolution" via a timeline.
+    -->
+
+    <!-- Visualization & Content Choices:
+         1. Governance: HTML/CSS Grid based Org Chart. Justification: Shows hierarchy clearly without needing external libraries like Mermaid.
+         2. Voting Rules: Chart.js Doughnut Charts. Goal: Compare "Simple Majority" vs "2/3 Majority". Interaction: Toggle between decision types.
+         3. Conflict Timeline: Vertical HTML Steps. Goal: Show the linear process of resolution.
+         4. Membership Types: Grid of cards with icons. Goal: Quick differentiation of member roles.
+    -->
+
+    <!-- CONFIRMATION: NO SVG graphics used (using FontAwesome font icons). NO Mermaid JS used. -->
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-white border-r border-gray-200 hidden md:flex flex-col z-10">
+        <div class="p-6 border-b border-gray-200 flex items-center space-x-3">
+            <div class="w-10 h-10 bg-blue-800 rounded-lg flex items-center justify-center text-white font-bold text-xl">A</div>
+            <div>
+                <h1 class="font-bold text-gray-900 leading-tight">ADIP</h1>
+                <p class="text-xs text-gray-500">Statuts Numériques</p>
+            </div>
+        </div>
+        <nav class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li>
+                    <button onclick="router('dashboard')" id="nav-dashboard" class="nav-item active w-full text-left px-6 py-3 text-sm font-medium hover:bg-gray-50 transition-colors flex items-center">
+                        <i class="fas fa-home w-6 text-center mr-2"></i> Vue d'ensemble
+                    </button>
+                </li>
+                <li>
+                    <button onclick="router('members')" id="nav-members" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center">
+                        <i class="fas fa-users w-6 text-center mr-2"></i> Membres & Adhésion
+                    </button>
+                </li>
+                <li>
+                    <button onclick="router('governance')" id="nav-governance" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center">
+                        <i class="fas fa-sitemap w-6 text-center mr-2"></i> Gouvernance
+                    </button>
+                </li>
+                <li>
+                    <button onclick="router('rules')" id="nav-rules" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center">
+                        <i class="fas fa-balance-scale w-6 text-center mr-2"></i> Règles & Procédures
+                    </button>
+                </li>
+            </ul>
+        </nav>
+        <div class="p-4 border-t border-gray-200 bg-gray-50">
+            <div class="text-xs text-gray-500 text-center">
+                <p>Basé sur les statuts officiels</p>
+                <p class="mt-1">Siège: UPAG, Gonaïves</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Mobile Header -->
+    <div class="md:hidden fixed w-full bg-white border-b border-gray-200 z-20 flex justify-between items-center p-4">
+        <span class="font-bold text-blue-900">ADIP - Statuts</span>
+        <button onclick="toggleMobileMenu()" class="text-gray-600 focus:outline-none">
+            <i class="fas fa-bars text-xl"></i>
+        </button>
+    </div>
+
+    <!-- Mobile Menu Overlay -->
+    <div id="mobile-menu" class="fixed inset-0 bg-gray-800 bg-opacity-75 z-30 hidden md:hidden" onclick="toggleMobileMenu()">
+        <div class="bg-white w-64 h-full shadow-lg p-4" onclick="event.stopPropagation()">
+            <div class="mb-6 font-bold text-xl text-blue-900">Menu</div>
+            <nav class="space-y-2">
+                <button onclick="router('dashboard'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded hover:bg-gray-100">Vue d'ensemble</button>
+                <button onclick="router('members'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded hover:bg-gray-100">Membres & Adhésion</button>
+                <button onclick="router('governance'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded hover:bg-gray-100">Gouvernance</button>
+                <button onclick="router('rules'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded hover:bg-gray-100">Règles & Procédures</button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-gray-50 pt-16 md:pt-0 scroll-smooth">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" id="main-container">
+            <!-- Dynamic Content Injected Here -->
+        </div>
+    </main>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // --- DATA STORE ---
+        const appData = {
+            identity: {
+                name: "Alliance Dynamique pour l'innovation et le progrès",
+                acronym: "ADIP",
+                mission: "Fédérer un réseau de collaboration et de partage de connaissances pour promouvoir l'innovation, la formation continue et l'engagement social.",
+                location: "Université Publique de l'Artibonite aux Gonaïves (UPAG)",
+                legalStatus: "Droit privé à but non lucratif",
+                duration: "Indéterminée"
+            },
+            members: [
+                { type: "Fondateurs", desc: "Initiateurs de l'organisation.", icon: "fa-certificate" },
+                { type: "Adhérents", desc: "Membres actifs participant aux activités.", icon: "fa-user-check" },
+                { type: "Observateurs", desc: "Inclut les mineurs scolarisés (secondaire).", icon: "fa-eye" },
+                { type: "Donateurs", desc: "Contributeurs financiers ou matériels.", icon: "fa-hand-holding-heart" },
+                { type: "Honoraires", desc: "Titre honorifique pour services rendus.", icon: "fa-medal" }
+            ],
+            committee: [
+                { role: "Coordonnateur", tasks: "Représentant légal, Préside l'AG, Signe les actes civils.", icon: "fa-gavel" },
+                { role: "Vice-Coordonnateur", tasks: "Remplace le coordonnateur en cas d'absence.", icon: "fa-user-shield" },
+                { role: "Secrétaire", tasks: "Gestion des archives, PV de réunions, Correspondance.", icon: "fa-feather-alt" },
+                { role: "Trésorier", tasks: "Gestion financière, Rapports annuels, Recouvrement.", icon: "fa-coins" },
+                { role: "Resp. Communication", tasks: "Relations presse, Visibilité publique, Porte-parole.", icon: "fa-bullhorn" },
+                { role: "Conseiller", tasks: "Conformité légale, Veille statutaire.", icon: "fa-balance-scale-right" },
+                { role: "Délégué", tasks: "Missions spécifiques déléguées par le comité.", icon: "fa-briefcase" }
+            ],
+            voting: {
+                standard: { title: "Décisions Courantes", quorum: 50, label: "Majorité Absolue (50% + 1)" },
+                major: { title: "Modifications Statuts/Cotisations", quorum: 66.6, label: "Majorité Qualifiée (2/3)" }
+            }
+        };
+
+        let currentChartInstance = null;
+
+        // --- NAVIGATION & ROUTER ---
+        function router(viewName) {
+            // Update Active State in Nav
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active', 'bg-blue-50', 'text-blue-800', 'border-l-4', 'border-blue-800'));
+            const activeBtn = document.getElementById(`nav-${viewName}`);
+            if(activeBtn) {
+                activeBtn.classList.add('active');
+            }
+
+            // Render Content
+            const container = document.getElementById('main-container');
+            container.innerHTML = ''; // Clear current content
+            
+            // Scroll to top
+            document.querySelector('main').scrollTop = 0;
+
+            switch(viewName) {
+                case 'dashboard':
+                    renderDashboard(container);
+                    break;
+                case 'members':
+                    renderMembers(container);
+                    break;
+                case 'governance':
+                    renderGovernance(container);
+                    break;
+                case 'rules':
+                    renderRules(container);
+                    break;
+                default:
+                    renderDashboard(container);
+            }
+        }
+
+        // --- RENDER FUNCTIONS ---
+
+        // 1. DASHBOARD VIEW
+        function renderDashboard(container) {
+            const html = `
+                <div class="animate-fade-in-up">
+                    <header class="mb-8">
+                        <h2 class="text-3xl font-bold text-gray-900">Bienvenue sur le portail de l'ADIP</h2>
+                        <p class="mt-2 text-lg text-gray-600">Exploration interactive des statuts et règlements de l'Alliance.</p>
+                    </header>
+
+                    <!-- Mission Hero Card -->
+                    <div class="bg-gradient-to-r from-blue-900 to-blue-800 rounded-2xl shadow-xl p-8 mb-8 text-white relative overflow-hidden">
+                        <div class="relative z-10">
+                            <h3 class="text-xl font-semibold text-blue-100 uppercase tracking-wider mb-2">Notre Mission</h3>
+                            <p class="text-2xl md:text-3xl font-light leading-relaxed">"${appData.identity.mission}"</p>
+                            <div class="mt-6 flex flex-wrap gap-4">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full bg-blue-700 bg-opacity-50 text-sm"><i class="fas fa-university mr-2"></i> ${appData.identity.location}</span>
+                                <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-600 text-white text-sm"><i class="fas fa-infinity mr-2"></i> Durée: ${appData.identity.duration}</span>
+                            </div>
+                        </div>
+                        <div class="absolute right-0 bottom-0 opacity-10 transform translate-x-10 translate-y-10">
+                            <i class="fas fa-network-wired text-9xl"></i>
+                        </div>
+                    </div>
+
+                    <!-- Key Metrics Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center card-hover transition-all">
+                            <div class="p-3 bg-blue-100 rounded-full text-blue-700 mr-4">
+                                <i class="fas fa-users text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500 font-medium">Catégories de Membres</p>
+                                <p class="text-2xl font-bold text-gray-900">5 Types</p>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center card-hover transition-all">
+                            <div class="p-3 bg-amber-100 rounded-full text-amber-700 mr-4">
+                                <i class="fas fa-calendar-check text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500 font-medium">Mandat Exécutif</p>
+                                <p class="text-2xl font-bold text-gray-900">4 Ans</p>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center card-hover transition-all">
+                            <div class="p-3 bg-green-100 rounded-full text-green-700 mr-4">
+                                <i class="fas fa-handshake text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500 font-medium">Assemblées Générales</p>
+                                <p class="text-2xl font-bold text-gray-900">2x / An</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Call to Action Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div onclick="router('members')" class="cursor-pointer bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:border-blue-500 transition-colors group">
+                            <h4 class="text-lg font-bold text-gray-800 group-hover:text-blue-700 mb-2">Comment adhérer ?</h4>
+                            <p class="text-gray-600 mb-4">Découvrez les critères d'éligibilité, les frais et les privilèges des membres.</p>
+                            <span class="text-blue-600 font-medium text-sm">Voir les détails <i class="fas fa-arrow-right ml-1"></i></span>
+                        </div>
+                        <div onclick="router('governance')" class="cursor-pointer bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:border-blue-500 transition-colors group">
+                            <h4 class="text-lg font-bold text-gray-800 group-hover:text-blue-700 mb-2">Structure & Rôles</h4>
+                            <p class="text-gray-600 mb-4">Explorez l'organigramme et les responsabilités du Comité Exécutif.</p>
+                            <span class="text-blue-600 font-medium text-sm">Voir l'organigramme <i class="fas fa-arrow-right ml-1"></i></span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+        }
+
+        // 2. MEMBERS VIEW
+        function renderMembers(container) {
+            const html = `
+                <div class="animate-fade-in-up">
+                    <header class="mb-6">
+                        <h2 class="text-3xl font-bold text-gray-900">Membres & Adhésion</h2>
+                        <p class="mt-2 text-gray-600">L'ADIP est ouverte aux professionnels, universitaires et étudiants partageant ses valeurs. Cette section détaille qui peut rejoindre l'organisation et comment.</p>
+                    </header>
+
+                    <!-- Interactive Eligibility Checker -->
+                    <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden mb-8">
+                        <div class="bg-gray-50 px-6 py-4 border-b border-gray-200">
+                            <h3 class="font-bold text-gray-800"><i class="fas fa-clipboard-check mr-2 text-blue-600"></i>Vérificateur d'Éligibilité (Membre Adhérent)</h3>
+                        </div>
+                        <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                            <div class="space-y-4">
+                                <label class="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" id="check-age" class="form-checkbox h-5 w-5 text-blue-600" onchange="checkEligibility()">
+                                    <span class="text-gray-700">J'ai 18 ans ou plus (ou secondaire pour observateur)</span>
+                                </label>
+                                <label class="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" id="check-loc" class="form-checkbox h-5 w-5 text-blue-600" onchange="checkEligibility()">
+                                    <span class="text-gray-700">Je réside dans l'Artibonite (Gonaïves ou autres)</span>
+                                </label>
+                                <label class="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" id="check-train" class="form-checkbox h-5 w-5 text-blue-600" onchange="checkEligibility()">
+                                    <span class="text-gray-700">J'ai suivi au moins 2 formations ADIP</span>
+                                </label>
+                                <label class="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <input type="checkbox" id="check-fee" class="form-checkbox h-5 w-5 text-blue-600" onchange="checkEligibility()">
+                                    <span class="text-gray-700">Je suis prêt à payer 500 Gourdes</span>
+                                </label>
+                            </div>
+                            <div id="eligibility-result" class="text-center p-6 bg-gray-100 rounded-xl">
+                                <i class="fas fa-question-circle text-4xl text-gray-400 mb-3"></i>
+                                <p class="text-gray-500 font-medium">Cochez les cases pour vérifier votre statut.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Member Types Cards -->
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">Les 5 Catégories de Membres</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${appData.members.map(m => `
+                            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100 hover:border-blue-400 transition-all group">
+                                <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                    <i class="fas ${m.icon} text-xl"></i>
+                                </div>
+                                <h4 class="font-bold text-lg text-gray-900 mb-2">${m.type}</h4>
+                                <p class="text-gray-600 text-sm">${m.desc}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+        }
+
+        // Logic for Eligibility Checker
+        window.checkEligibility = function() {
+            const checks = [
+                document.getElementById('check-age').checked,
+                document.getElementById('check-loc').checked,
+                document.getElementById('check-train').checked,
+                document.getElementById('check-fee').checked
+            ];
+            
+            const resultDiv = document.getElementById('eligibility-result');
+            const allChecked = checks.every(Boolean);
+            const count = checks.filter(Boolean).length;
+
+            if (allChecked) {
+                resultDiv.innerHTML = `
+                    <div class="animate-bounce mb-2"><i class="fas fa-check-circle text-5xl text-green-500"></i></div>
+                    <h4 class="text-xl font-bold text-green-700 mb-1">Éligible !</h4>
+                    <p class="text-green-600">Vous remplissez toutes les conditions pour devenir Membre Adhérent.</p>
+                `;
+                resultDiv.className = "text-center p-6 bg-green-50 border border-green-200 rounded-xl transition-all";
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="mb-2"><i class="fas fa-hourglass-half text-4xl text-amber-500"></i></div>
+                    <h4 class="text-xl font-bold text-gray-700 mb-1">En cours...</h4>
+                    <p class="text-gray-500 text-sm">Critères remplis : ${count} / 4</p>
+                `;
+                resultDiv.className = "text-center p-6 bg-gray-50 border border-gray-200 rounded-xl transition-all";
+            }
+        };
+
+        // 3. GOVERNANCE VIEW
+        function renderGovernance(container) {
+            const html = `
+                <div class="animate-fade-in-up">
+                    <header class="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center">
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-900">Gouvernance</h2>
+                            <p class="mt-2 text-gray-600">Structure hiérarchique et attributions des organes de l'ADIP.</p>
+                        </div>
+                        <div class="mt-4 md:mt-0 bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-semibold">
+                            <i class="fas fa-clock mr-2"></i>Mandat du Comité : 4 Ans
+                        </div>
+                    </header>
+
+                    <!-- ORG CHART VISUALIZATION (HTML/CSS) -->
+                    <div class="flex flex-col items-center mb-12 relative">
+                        
+                        <!-- Level 1: AG -->
+                        <div class="z-10 w-full max-w-md bg-blue-900 text-white p-4 rounded-xl shadow-lg text-center mb-8 border-4 border-blue-50 relative">
+                            <h3 class="font-bold text-xl">Assemblée Générale (AG)</h3>
+                            <p class="text-blue-200 text-sm">Organe Suprême</p>
+                            <div class="mt-2 text-xs bg-blue-800 inline-block px-2 py-1 rounded">Réunion: 2x / An</div>
+                            <!-- Connector Line Down -->
+                            <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 w-1 h-8 bg-gray-300"></div>
+                        </div>
+
+                        <!-- Level 2: Executive Committee Header -->
+                        <div class="z-10 w-full max-w-sm bg-white text-gray-800 p-3 rounded-lg shadow border border-gray-300 text-center mb-8">
+                            <h3 class="font-bold text-lg text-blue-800">Comité Exécutif</h3>
+                            <p class="text-xs text-gray-500">7 Membres Élus</p>
+                            <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 w-1 h-8 bg-gray-300"></div>
+                        </div>
+
+                        <!-- Level 3: The Roles Grid -->
+                        <div class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 relative z-10">
+                            <!-- Connector Horizontal (Visual only, simplified for HTML) -->
+                            
+                            ${appData.committee.map((role, index) => `
+                                <div onclick="toggleRoleDetail(${index})" class="cursor-pointer bg-white p-4 rounded-lg shadow border-l-4 border-amber-500 hover:bg-gray-50 transition-all relative">
+                                    <div class="flex items-start justify-between">
+                                        <div>
+                                            <h4 class="font-bold text-gray-800 text-sm">${role.role}</h4>
+                                            <p class="text-xs text-gray-500 mt-1">Cliquez pour détails</p>
+                                        </div>
+                                        <i class="fas ${role.icon} text-amber-500 opacity-50"></i>
+                                    </div>
+                                    <!-- Detail Panel (Hidden by default) -->
+                                    <div id="role-detail-${index}" class="hidden mt-3 pt-3 border-t border-gray-100 text-sm text-gray-600 animate-fade-in">
+                                        ${role.tasks}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+        }
+
+        window.toggleRoleDetail = function(index) {
+            const el = document.getElementById(`role-detail-${index}`);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+            } else {
+                el.classList.add('hidden');
+            }
+        };
+
+        // 4. RULES & PROCEDURES VIEW
+        function renderRules(container) {
+            const html = `
+                <div class="animate-fade-in-up">
+                    <header class="mb-8">
+                        <h2 class="text-3xl font-bold text-gray-900">Règles & Procédures</h2>
+                        <p class="mt-2 text-gray-600">Comprendre les mécanismes de prise de décision et de résolution de conflits.</p>
+                    </header>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+                        <!-- Chart Section: Voting Quorums -->
+                        <div class="bg-white p-6 rounded-xl shadow-md border border-gray-100">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold text-lg text-gray-800">Quorums de Vote (AG)</h3>
+                                <select id="quorum-selector" onchange="updateQuorumChart()" class="text-sm border-gray-300 border rounded p-1 bg-gray-50 text-gray-700">
+                                    <option value="standard">Décisions Courantes</option>
+                                    <option value="major">Modif. Statuts / Cotisation</option>
+                                </select>
+                            </div>
+                            <p class="text-sm text-gray-500 mb-4" id="quorum-desc">Majorité absolue requise pour valider les décisions ordinaires.</p>
+                            
+                            <!-- CHART CONTAINER -->
+                            <div class="chart-container">
+                                <canvas id="quorumChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Timeline Section: Conflict Resolution -->
+                        <div class="bg-white p-6 rounded-xl shadow-md border border-gray-100">
+                            <h3 class="font-bold text-lg text-gray-800 mb-6">Résolution des Conflits</h3>
+                            <div class="relative pl-8 border-l-2 border-blue-200 space-y-8">
+                                <div class="relative">
+                                    <div class="absolute -left-10 bg-blue-500 h-4 w-4 rounded-full border-4 border-white"></div>
+                                    <h4 class="font-bold text-gray-900">1. Signalement</h4>
+                                    <p class="text-sm text-gray-600">Le conflit doit être signalé <strong>par écrit</strong> au Comité Exécutif.</p>
+                                </div>
+                                <div class="relative">
+                                    <div class="absolute -left-10 bg-blue-500 h-4 w-4 rounded-full border-4 border-white"></div>
+                                    <h4 class="font-bold text-gray-900">2. Médiation (J+15 max)</h4>
+                                    <p class="text-sm text-gray-600">Une rencontre de médiation est organisée dans les 15 jours suivant le signalement.</p>
+                                </div>
+                                <div class="relative">
+                                    <div class="absolute -left-10 bg-amber-500 h-4 w-4 rounded-full border-4 border-white"></div>
+                                    <h4 class="font-bold text-gray-900">3. AG Extraordinaire</h4>
+                                    <p class="text-sm text-gray-600">En cas d'échec de la médiation, consultation de l'ensemble des membres.</p>
+                                </div>
+                                <div class="relative">
+                                    <div class="absolute -left-10 bg-red-500 h-4 w-4 rounded-full border-4 border-white"></div>
+                                    <h4 class="font-bold text-gray-900">4. Médiateur Externe</h4>
+                                    <p class="text-sm text-gray-600">Recours ultime si le problème persiste après l'AG.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Discipline Section -->
+                    <div class="bg-red-50 rounded-xl p-6 border border-red-100">
+                        <h3 class="font-bold text-red-800 mb-3"><i class="fas fa-exclamation-triangle mr-2"></i>Perte de Statut & Exclusion</h3>
+                        <p class="text-red-700 text-sm mb-4">L'exclusion peut être prononcée pour préjudice grave, vol, corruption ou crime. Procédure stricte :</p>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="bg-white px-3 py-1 rounded border border-red-200 text-xs text-red-600 font-medium">Audition par le Comité</span>
+                            <i class="fas fa-arrow-right text-red-300 self-center"></i>
+                            <span class="bg-white px-3 py-1 rounded border border-red-200 text-xs text-red-600 font-medium">Convocation (Lettre Recommandée)</span>
+                            <i class="fas fa-arrow-right text-red-300 self-center"></i>
+                            <span class="bg-white px-3 py-1 rounded border border-red-200 text-xs text-red-600 font-medium">Décision Finale</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+
+            // Initialize Chart after DOM injection
+            setTimeout(initQuorumChart, 100);
+        }
+
+        // --- CHART LOGIC ---
+        function initQuorumChart() {
+            const ctx = document.getElementById('quorumChart').getContext('2d');
+            
+            currentChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Voix Requises', 'Reste'],
+                    datasets: [{
+                        data: [51, 49], // Default Standard
+                        backgroundColor: ['#1E40AF', '#E5E7EB'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.raw + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        window.updateQuorumChart = function() {
+            const selector = document.getElementById('quorum-selector');
+            const desc = document.getElementById('quorum-desc');
+            const type = selector.value;
+            
+            if(!currentChartInstance) return;
+
+            if(type === 'standard') {
+                currentChartInstance.data.datasets[0].data = [51, 49];
+                currentChartInstance.data.datasets[0].backgroundColor = ['#1E40AF', '#E5E7EB'];
+                desc.textContent = "Majorité absolue (50% + 1) requise pour les décisions ordinaires.";
+            } else {
+                currentChartInstance.data.datasets[0].data = [67, 33];
+                currentChartInstance.data.datasets[0].backgroundColor = ['#D97706', '#E5E7EB']; // Amber for higher threshold
+                desc.textContent = "Majorité qualifiée (2/3) requise pour modifier les statuts ou les cotisations.";
+            }
+            currentChartInstance.update();
+        };
+
+        // --- UTILS ---
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            if(menu.classList.contains('hidden')) {
+                menu.classList.remove('hidden');
+            } else {
+                menu.classList.add('hidden');
+            }
+        }
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            router('dashboard');
+        });
+
+    </script>
+</body>
+</html>
